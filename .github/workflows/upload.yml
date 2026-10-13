@@ -1,0 +1,15 @@
+name: YouTube Automation
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+    - cron: '0 9 * * *'
+    - cron: '0 13 * * *'
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start automation
+        run: echo "YouTube automation workflow started"
