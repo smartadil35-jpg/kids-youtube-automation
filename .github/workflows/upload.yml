@@ -1,4 +1,4 @@
-name: YouTube Automation
+name: Kids YouTube Automation
 
 on:
   workflow_dispatch:
@@ -8,8 +8,32 @@ on:
     - cron: '0 13 * * *'
 
 jobs:
-  upload:
+  create-video:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Start automation
-        run: echo "YouTube automation workflow started"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Generate cartoon video
+        run: python generate.py
+
+      - name: Save video as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kids-cartoon-video
+          path: kids_cartoon.mp4
+          retention-days: 3
