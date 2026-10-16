@@ -4,38 +4,77 @@ from PIL import Image, ImageDraw
 
 WIDTH, HEIGHT = 640, 360
 FPS = 12
-DURATION = 10
+DURATION = 30
 
 def make_frame(t):
     img = Image.new("RGB", (WIDTH, HEIGHT), "#87CEEB")
     d = ImageDraw.Draw(img)
 
     # Sun
-    d.ellipse((500, 25, 565, 90), fill="#FFD700")
-
-    # Green hills
-    d.ellipse((-100, 190, 350, 470), fill="#48C774")
-    d.ellipse((230, 170, 700, 450), fill="#32A852")
+    d.ellipse((510, 20, 570, 80), fill="#FFD700")
 
     # Clouds
-    for x, y in [(80, 60), (300, 85)]:
-        d.ellipse((x, y, x+55, y+25), fill="white")
-        d.ellipse((x+15, y-12, x+45, y+22), fill="white")
+    for x, y in [(60, 55), (300, 70), (430, 45)]:
+        d.ellipse((x, y, x+65, y+25), fill="white")
+        d.ellipse((x+15, y-12, x+45, y+25), fill="white")
 
-    # Bouncing colourful ball
-    x = int(320 + 180 * math.sin(t * 1.5))
-    y = int(255 - 45 * abs(math.sin(t * 3)))
-    d.ellipse((x-25, y-25, x+25, y+25), fill="#FF4B6E")
-    d.arc((x-25, y-25, x+25, y+25), 70, 250, fill="white", width=4)
+    # Grass
+    d.rectangle((0, 240, WIDTH, HEIGHT), fill="#35B85A")
 
-    # Title
-    d.rounded_rectangle((100, 15, 400, 50), radius=12, fill="white")
-    d.text((120, 25), "Happy Cartoon World!", fill="#FF4B6E")
+    # Trees
+    for x in [70, 570]:
+        d.rectangle((x, 170, x+18, 260), fill="#8B4513")
+        d.ellipse((x-25, 125, x+45, 195), fill="#168A45")
 
-    # Little house
-    d.rectangle((60, 225, 130, 290), fill="#FFD166")
-    d.polygon([(45, 230), (95, 185), (145, 230)], fill="#E63946")
-    d.rectangle((85, 255, 105, 290), fill="#8B4513")
+    # Bear movement
+    bx = int(210 + 25 * math.sin(t * 2))
+    by = 225
+
+    # Bear ears
+    d.ellipse((bx-25, by-60, bx-5, by-40), fill="#8B5A2B")
+    d.ellipse((bx+15, by-60, bx+35, by-40), fill="#8B5A2B")
+
+    # Bear body and head
+    d.ellipse((bx-28, by-25, bx+38, by+45), fill="#A66A35")
+    d.ellipse((bx-35, by-65, bx+40, by-5), fill="#A66A35")
+
+    # Bear face
+    d.ellipse((bx-22, by-45, bx-12, by-35), fill="black")
+    d.ellipse((bx+12, by-45, bx+22, by-35), fill="black")
+    d.ellipse((bx-12, by-30, bx+15, by-12), fill="#F5DEB3")
+    d.ellipse((bx-3, by-27, bx+6, by-20), fill="black")
+
+    # Rabbit movement
+    rx = int(420 + 30 * math.sin(t * 2.5))
+    ry = int(220 - 12 * abs(math.sin(t * 4)))
+
+    # Rabbit ears
+    d.ellipse((rx-20, ry-85, rx-5, ry-35), fill="white")
+    d.ellipse((rx+5, ry-85, rx+20, ry-35), fill="#FFB6C1")
+
+    # Rabbit body and head
+    d.ellipse((rx-28, ry-15, rx+28, ry+45), fill="white")
+    d.ellipse((rx-30, ry-55, rx+30, ry+5), fill="white")
+
+    # Rabbit face
+    d.ellipse((rx-17, ry-35, rx-9, ry-27), fill="black")
+    d.ellipse((rx+9, ry-35, rx+17, ry-27), fill="black")
+    d.ellipse((rx-5, ry-22, rx+5, ry-14), fill="#FF69B4")
+
+    # Story title
+    d.rounded_rectangle((100, 12, 450, 48), radius=12, fill="white")
+    d.text((120, 22), "Benny Bear & Ruby Rabbit!", fill="#E63946")
+
+    # Story message
+    if t < 10:
+        message = "Hello, my new friend!"
+    elif t < 20:
+        message = "Let's play together!"
+    else:
+        message = "Friends are special!"
+
+    d.rounded_rectangle((120, 300, 520, 340), radius=12, fill="white")
+    d.text((145, 313), message, fill="#333333")
 
     return img
 
@@ -65,4 +104,4 @@ finally:
 if process.wait() != 0:
     raise RuntimeError("Video creation failed")
 
-print("Cartoon video created successfully!")
+print("Animal cartoon story created successfully!")
