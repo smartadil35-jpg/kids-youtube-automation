@@ -1,11 +1,11 @@
 name: Kids 3D Cartoon Automation
 
-on:
+'on':
 workflow_dispatch:
 schedule:
-- cron: "0 2 * * *"
-- cron: "0 9 * * *"
-- cron: "0 13 * * *"
+- cron: '0 2 * * *'
+- cron: '0 9 * * *'
+- cron: '0 13 * * *'
 
 permissions:
 contents: read
@@ -16,16 +16,18 @@ runs-on: ubuntu-latest
 timeout-minutes: 45
 
 steps:
-  - uses: actions/checkout@v4
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
   - name: Install Blender and FFmpeg
     run: |
       sudo apt-get update
       sudo apt-get install -y blender ffmpeg
 
-  - uses: actions/setup-python@v5
+  - name: Set up Python
+    uses: actions/setup-python@v5
     with:
-      python-version: "3.11"
+      python-version: '3.11'
 
   - name: Install dependencies
     run: pip install -r requirements.txt
