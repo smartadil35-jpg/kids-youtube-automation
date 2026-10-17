@@ -1,136 +1,214 @@
-import math
-import asyncio
-import subprocess
 import os
-from PIL import Image, ImageDraw
+import shutil
+import subprocess
+import asyncio
+from pathlib import Path
+
 import edge_tts
 
-WIDTH, HEIGHT = 640, 360
-FPS = 12
-DURATION = 30
+OUT = "kids_cartoon.mp4"
+SILENT = "silent_video.mp4"
+VOICE = "narration.mp3"
+BLENDER = "scene.py"
 
-VOICE = "en-US-AriaNeural"
-OUTPUT = "kids_cartoon.mp4"
-AUDIO = "narration.mp3"
+STORY = (
+    "Hello, little friends! Welcome to Rainbow Forest! "
+    "Benny the Bear and Ruby the Bunny are best friends. "
+    "Today they discover a magical golden star. "
+    "They help each other and dance happily together. "
+    "Remember, kindness and friendship make life magical!"
+)
 
-async def make_voice():
-    narration = (
-        "Hello, friends! Meet Benny the bear and Ruby the rabbit. "
-        "Benny loves to play. Ruby loves to explore. "
-        "One sunny day, they met in a beautiful green forest. "
-        "Benny said, Hello, Ruby! Would you like to play with me? "
-        "Ruby smiled and said, Yes! Let us play together. "
-        "They jumped, laughed, and shared their happiness. "
-        "Benny learned that sharing makes friendship stronger. "
-        "Remember, friends are special. Be kind and help each other!"
-    )
-    communicate = edge_tts.Communicate(narration, VOICE)
-    await communicate.save(AUDIO)
-
-def make_frame(t):
-    img = Image.new("RGB", (WIDTH, HEIGHT), "#87CEEB")
-    d = ImageDraw.Draw(img)
-
-    # Sun and clouds
-    d.ellipse((510, 20, 570, 80), fill="#FFD700")
-    for x, y in [(60, 55), (300, 70), (430, 45)]:
-        d.ellipse((x, y, x+65, y+25), fill="white")
-        d.ellipse((x+15, y-12, x+45, y+25), fill="white")
-
-    # Green grass
-    d.rectangle((0, 240, WIDTH, HEIGHT), fill="#35B85A")
-
-    # Trees
-    for x in [70, 570]:
-        d.rectangle((x, 170, x+18, 260), fill="#8B4513")
-        d.ellipse((x-25, 125, x+45, 195), fill="#168A45")
-
-    # Benny the bear
-    bx = int(205 + 18 * math.sin(t * 2))
-    by = 225
-    d.ellipse((bx-25, by-60, bx-5, by-40), fill="#8B5A2B")
-    d.ellipse((bx+15, by-60, bx+35, by-40), fill="#8B5A2B")
-    d.ellipse((bx-28, by-25, bx+38, by+45), fill="#A66A35")
-    d.ellipse((bx-35, by-65, bx+40, by-5), fill="#A66A35")
-    d.ellipse((bx-22, by-45, bx-12, by-35), fill="black")
-    d.ellipse((bx+12, by-45, bx+22, by-35), fill="black")
-    d.ellipse((bx-12, by-30, bx+15, by-12), fill="#F5DEB3")
-    d.ellipse((bx-3, by-27, bx+6, by-20), fill="black")
-
-    # Ruby the rabbit
-    rx = int(420 + 20 * math.sin(t * 2.5))
-    ry = int(220 - 10 * abs(math.sin(t * 4)))
-    d.ellipse((rx-20, ry-85, rx-5, ry-35), fill="white")
-    d.ellipse((rx+5, ry-85, rx+20, ry-35), fill="#FFB6C1")
-    d.ellipse((rx-28, ry-15, rx+28, ry+45), fill="white")
-    d.ellipse((rx-30, ry-55, rx+30, ry+5), fill="white")
-    d.ellipse((rx-17, ry-35, rx-9, ry-27), fill="black")
-    d.ellipse((rx+9, ry-35, rx+17, ry-27), fill="black")
-    d.ellipse((rx-5, ry-22, rx+5, ry-14), fill="#FF69B4")
-
-    # Title
-    d.rounded_rectangle((65, 10, 575, 48), radius=12, fill="white")
-    d.text((90, 22), "Benny Bear & Ruby Rabbit", fill="#E63946")
-
-    # Captions
-    messages = [
-        "A beautiful day in the forest!",
-        "Hello, my new friend!",
-        "Let's play together!",
-        "Sharing makes us happy!",
-    ]
-    idx = min(int(t // 7.5), 3)
-    d.rounded_rectangle((100, 305, 540, 342), radius=10, fill="white")
-    d.text((120, 317), messages[idx], fill="#333333")
-
-    return img
-
-def create_video():
-    cmd = [
-        "ffmpeg", "-y",
-        "-f", "rawvideo",
-        "-vcodec", "rawvideo",
-        "-pix_fmt", "rgb24",
-        "-s", f"{WIDTH}x{HEIGHT}",
-        "-r", str(FPS),
-        "-i", "-",
-        "-an",
-        "-c:v", "libx264",
-        "-pix_fmt", "yuv420p",
-        "silent_video.mp4"
-    ]
-
-    process = subprocess.Popen(cmd, stdin=subprocess.PIPE)
-
-    try:
-        for frame_no in range(FPS * DURATION):
-            frame = make_frame(frame_no / FPS)
-            process.stdin.write(frame.tobytes())
-    finally:
-        process.stdin.close()
-
-    if process.wait() != 0:
-        raise RuntimeError("Cartoon video creation failed")
-
-def add_audio():
-    cmd = [
-        "ffmpeg", "-y",
-        "-i", "silent_video.mp4",
-        "-i", AUDIO,
-        "-map", "0:v:0",
-        "-map", "1:a:0",
-        "-c:v", "copy",
-        "-c:a", "aac",
-        "-b:a", "128k",
-        "-af", "apad",
-        "-shortest",
-        OUTPUT
-    ]
+def run(cmd):
     subprocess.run(cmd, check=True)
-    os.remove("silent_video.mp4")
-    print("Cartoon with English narration created successfully!")
+
+def make_scene():
+    code = r'''
+import bpy, math
+from mathutils import Vector
+
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+
+scene = bpy.context.scene
+scene.render.engine = (
+    "BLENDER_EEVEE_NEXT"
+    if "BLENDER_EEVEE_NEXT" in
+    bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items.keys()
+    else "BLENDER_EEVEE"
+)
+scene.render.resolution_x = 1280
+scene.render.resolution_y = 720
+scene.render.resolution_percentage = 100
+scene.render.fps = 12
+scene.frame_start = 1
+scene.frame_end = 120
+scene.render.image_settings.file_format = "FFMPEG"
+scene.render.ffmpeg.format = "MPEG4"
+scene.render.ffmpeg.codec = "H264"
+scene.render.filepath = os.path.abspath("silent_video.mp4")
+
+def material(name, color):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*color, 1)
+    return m
+
+brown = material("Bear Brown", (0.48, 0.22, 0.08))
+cream = material("Muzzle", (0.95, 0.72, 0.45))
+white = material("Bunny White", (0.95, 0.94, 0.88))
+pink = material("Pink Ears", (1.0, 0.25, 0.42))
+black = material("Eyes", (0.015, 0.01, 0.02))
+green = material("Grass", (0.08, 0.42, 0.12))
+blue = material("Sky", (0.25, 0.62, 0.95))
+yellow = material("Magic Gold", (1.0, 0.7, 0.02))
+red = material("Rainbow Red", (0.9, 0.04, 0.08))
+orange = material("Rainbow Orange", (1.0, 0.3, 0.02))
+purple = material("Rainbow Purple", (0.4, 0.05, 0.8))
+
+def sphere(name, loc, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=24, ring_count=16, location=loc
+    )
+    o = bpy.context.object
+    o.name = name
+    o.scale = scale
+    o.data.materials.append(mat)
+    bpy.ops.object.shade_smooth()
+    return o
+
+def cube(name, loc, scale, mat):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o = bpy.context.object
+    o.name = name
+    o.dimensions = scale
+    bpy.ops.object.transform_apply(
+        location=False, rotation=False, scale=True
+    )
+    o.data.materials.append(mat)
+    return o
+
+# Forest background
+cube("Green Meadow", (0, 0, -0.4), (20, 15, 0.5), green)
+cube("Blue Sky", (0, 4, 4), (20, 0.2, 10), blue)
+
+# Puffy clouds
+for x in (-4, 0, 4):
+    for dx, dz, size in ((-0.4, 0, 0.5), (0, 0.2, 0.65),
+                         (0.45, 0, 0.45)):
+        sphere("Cloud", (x+dx, 2.5, 4+dz),
+               (size, 0.15, size*0.6), white)
+
+# Trees
+trunk = material("Tree Trunk", (0.25, 0.09, 0.03))
+leaves = material("Tree Leaves", (0.04, 0.32, 0.08))
+for x in (-6, -4.8, 4.8, 6):
+    cube("Tree Trunk", (x, 0, 0.6), (0.35, 0.4, 2), trunk)
+    sphere("Tree Top", (x, 0, 1.9), (0.9, 0.7, 1), leaves)
+
+# Rainbow arcs made from colourful beads
+for radius, mat in ((2.0, red), (1.7, orange), (1.4, yellow),
+                    (1.1, green), (0.8, purple)):
+    for i in range(41):
+        a = math.pi * i / 40
+        sphere("Rainbow", (3 + radius*math.cos(a), 0.7,
+                           0.8 + radius*math.sin(a)),
+               (0.09, 0.09, 0.09), mat)
+
+# Benny the bear
+bear_body = sphere("Benny Body", (-2, 0, 0.8),
+                   (0.6, 0.45, 0.7), brown)
+bear_head = sphere("Benny Head", (-2, -0.05, 1.65),
+                   (0.62, 0.5, 0.58), brown)
+sphere("Bear Ear", (-2.45, 0, 2.12), (0.2, 0.18, 0.22), brown)
+sphere("Bear Ear", (-1.55, 0, 2.12), (0.2, 0.18, 0.22), brown)
+sphere("Bear Muzzle", (-2, -0.49, 1.48), (0.3, 0.13, 0.2), cream)
+sphere("Bear Nose", (-2, -0.61, 1.57), (0.08, 0.05, 0.06), black)
+sphere("Bear Eye", (-2.22, -0.48, 1.78), (0.05, 0.04, 0.07), black)
+sphere("Bear Eye", (-1.78, -0.48, 1.78), (0.05, 0.04, 0.07), black)
+for x in (-2.35, -1.65):
+    sphere("Bear Foot", (x, 0, 0.18), (0.25, 0.3, 0.18), brown)
+for x in (-2.65, -1.35):
+    sphere("Bear Arm", (x, 0, 0.85), (0.2, 0.22, 0.4), brown)
+
+# Ruby the bunny
+bunny_body = sphere("Ruby Body", (0, 0, 0.75),
+                    (0.45, 0.38, 0.55), white)
+bunny_head = sphere("Ruby Head", (0, -0.05, 1.55),
+                    (0.5, 0.42, 0.48), white)
+sphere("Bunny Ear", (-0.2, 0, 2.15), (0.14, 0.13, 0.48), white)
+sphere("Bunny Ear", (0.2, 0, 2.15), (0.14, 0.13, 0.48), white)
+sphere("Inner Ear", (-0.2, -0.13, 2.15), (0.07, 0.04, 0.34), pink)
+sphere("Inner Ear", (0.2, -0.13, 2.15), (0.07, 0.04, 0.34), pink)
+sphere("Bunny Nose", (0, -0.45, 1.48), (0.06, 0.04, 0.06), pink)
+sphere("Bunny Eye", (-0.18, -0.4, 1.7), (0.05, 0.04, 0.07), black)
+sphere("Bunny Eye", (0.18, -0.4, 1.7), (0.05, 0.04, 0.07), black)
+for x in (-0.25, 0.25):
+    sphere("Bunny Foot", (x, 0, 0.18), (0.2, 0.27, 0.15), white)
+
+# Floating magic star
+star = sphere("Magic Star", (2, -0.2, 1.5),
+              (0.25, 0.2, 0.25), yellow)
+
+# Character bounce animation
+for obj, offset in ((bear_body, 0), (bear_head, 0),
+                    (bunny_body, 8), (bunny_head, 8)):
+    base = obj.location.z
+    for frame in range(1, 121, 12):
+        obj.location.z = base + (0.15 if (frame//12) % 2 else 0)
+        obj.keyframe_insert(data_path="location", frame=frame)
+
+for frame in range(1, 121, 4):
+    star.location.z = 1.5 + 0.15*math.sin(frame*0.12)
+    star.rotation_euler[1] = frame*0.025
+    star.keyframe_insert(data_path="location", frame=frame)
+    star.keyframe_insert(data_path="rotation_euler", frame=frame)
+
+# Camera
+bpy.ops.object.camera_add(location=(0, -12, 4))
+camera = bpy.context.object
+camera.rotation_euler = (
+    Vector((0, 0, 1.5)) - camera.location
+).to_track_quat("-Z", "Y").to_euler()
+camera.data.lens = 42
+scene.camera = camera
+
+# Lighting
+bpy.ops.object.light_add(type="AREA", location=(-3, -5, 8))
+light = bpy.context.object
+light.data.energy = 1500
+light.data.shape = "DISK"
+light.data.size = 7
+light.rotation_euler = (
+    Vector((0, 0, 1)) - light.location
+).to_track_quat("-Z", "Y").to_euler()
+
+scene.render.image_settings.color_mode = "RGB"
+scene.frame_set(1)
+bpy.ops.render.render(animation=True)
+'''
+    # The Blender script needs os for the output path.
+    code = "import os\n" + code
+    Path(BLENDER).write_text(code)
+
+async def main():
+    if not shutil.which("blender") or not shutil.which("ffmpeg"):
+        raise RuntimeError("Blender or FFmpeg is missing. Check upload.yml.")
+
+    make_scene()
+    run(["blender", "--background", "--python", BLENDER])
+
+    voice = edge_tts.Communicate(
+        STORY, "en-US-AnaNeural", rate="-10%", pitch="+2Hz"
+    )
+    await voice.save(VOICE)
+
+    run([
+        "ffmpeg", "-y", "-i", SILENT, "-i", VOICE,
+        "-map", "0:v:0", "-map", "1:a:0",
+        "-c:v", "copy", "-c:a", "aac",
+        "-shortest", OUT
+    ])
+    print("VIDEO READY:", OUT)
 
 if __name__ == "__main__":
-    asyncio.run(make_voice())
-    create_video()
-    add_audio()
+    asyncio.run(main())
