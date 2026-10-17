@@ -1,39 +1,42 @@
-name: Kids YouTube Automation
+name: Kids 3D Cartoon Automation
 
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: '0 2 * * *'
-    - cron: '0 9 * * *'
-    - cron: '0 13 * * *'
+workflow_dispatch:
+schedule:
+- cron: "0 2 * * *"
+- cron: "0 9 * * *"
+- cron: "0 13 * * *"
+
+permissions:
+contents: read
 
 jobs:
-  create-video:
-    runs-on: ubuntu-latest
+generate:
+runs-on: ubuntu-latest
+timeout-minutes: 45
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+steps:
+  - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+  - name: Install Blender and FFmpeg
+    run: |
+      sudo apt-get update
+      sudo apt-get install -y blender ffmpeg
 
-      - name: Install FFmpeg
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+  - uses: actions/setup-python@v5
+    with:
+      python-version: "3.11"
 
-      - name: Install requirements
-        run: pip install -r requirements.txt
+  - name: Install dependencies
+    run: pip install -r requirements.txt
 
-      - name: Generate cartoon video
-        run: python generate.py
+  - name: Generate cartoon
+    run: python generate.py
 
-      - name: Save video as artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: kids-cartoon-video
-          path: kids_cartoon.mp4
-          retention-days: 3
+  - name: Save video
+    uses: actions/upload-artifact@v4
+    with:
+      name: kids-3d-cartoon
+      path: kids_cartoon.mp4
+      if-no-files-found: error
+      retention-days: 7
