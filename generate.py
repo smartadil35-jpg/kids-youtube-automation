@@ -43,10 +43,8 @@ scene.render.resolution_percentage = 100
 scene.render.fps = 12
 scene.frame_start = 1
 scene.frame_end = 120
-scene.render.image_settings.file_format = "FFMPEG"
-scene.render.ffmpeg.format = "MPEG4"
-scene.render.ffmpeg.codec = "H264"
-scene.render.filepath = os.path.abspath("silent_video.mp4")
+scene.render.image_settings.file_format = "PNG"
+scene.render.filepath = os.path.abspath("frame_")
 
 def material(name, color):
     m = bpy.data.materials.new(name)
