@@ -24,7 +24,7 @@ def run(cmd):
 
 def make_scene():
     code = r'''
-import bpy, math
+import bpy, math, os
 from mathutils import Vector
 
 bpy.ops.object.select_all(action="SELECT")
@@ -44,6 +44,7 @@ scene.render.fps = 12
 scene.frame_start = 1
 scene.frame_end = 120
 scene.render.image_settings.file_format = "PNG"
+scene.render.image_settings.color_mode = "RGB"
 scene.render.filepath = os.path.abspath("frame_")
 
 def material(name, color):
@@ -99,11 +100,12 @@ for x in (-4, 0, 4):
 # Trees
 trunk = material("Tree Trunk", (0.25, 0.09, 0.03))
 leaves = material("Tree Leaves", (0.04, 0.32, 0.08))
+
 for x in (-6, -4.8, 4.8, 6):
     cube("Tree Trunk", (x, 0, 0.6), (0.35, 0.4, 2), trunk)
     sphere("Tree Top", (x, 0, 1.9), (0.9, 0.7, 1), leaves)
 
-# Rainbow arcs made from colourful beads
+# Rainbow
 for radius, mat in ((2.0, red), (1.7, orange), (1.4, yellow),
                     (1.1, green), (0.8, purple)):
     for i in range(41):
@@ -117,14 +119,17 @@ bear_body = sphere("Benny Body", (-2, 0, 0.8),
                    (0.6, 0.45, 0.7), brown)
 bear_head = sphere("Benny Head", (-2, -0.05, 1.65),
                    (0.62, 0.5, 0.58), brown)
+
 sphere("Bear Ear", (-2.45, 0, 2.12), (0.2, 0.18, 0.22), brown)
 sphere("Bear Ear", (-1.55, 0, 2.12), (0.2, 0.18, 0.22), brown)
 sphere("Bear Muzzle", (-2, -0.49, 1.48), (0.3, 0.13, 0.2), cream)
 sphere("Bear Nose", (-2, -0.61, 1.57), (0.08, 0.05, 0.06), black)
 sphere("Bear Eye", (-2.22, -0.48, 1.78), (0.05, 0.04, 0.07), black)
 sphere("Bear Eye", (-1.78, -0.48, 1.78), (0.05, 0.04, 0.07), black)
+
 for x in (-2.35, -1.65):
     sphere("Bear Foot", (x, 0, 0.18), (0.25, 0.3, 0.18), brown)
+
 for x in (-2.65, -1.35):
     sphere("Bear Arm", (x, 0, 0.85), (0.2, 0.22, 0.4), brown)
 
@@ -133,6 +138,7 @@ bunny_body = sphere("Ruby Body", (0, 0, 0.75),
                     (0.45, 0.38, 0.55), white)
 bunny_head = sphere("Ruby Head", (0, -0.05, 1.55),
                     (0.5, 0.42, 0.48), white)
+
 sphere("Bunny Ear", (-0.2, 0, 2.15), (0.14, 0.13, 0.48), white)
 sphere("Bunny Ear", (0.2, 0, 2.15), (0.14, 0.13, 0.48), white)
 sphere("Inner Ear", (-0.2, -0.13, 2.15), (0.07, 0.04, 0.34), pink)
@@ -140,14 +146,15 @@ sphere("Inner Ear", (0.2, -0.13, 2.15), (0.07, 0.04, 0.34), pink)
 sphere("Bunny Nose", (0, -0.45, 1.48), (0.06, 0.04, 0.06), pink)
 sphere("Bunny Eye", (-0.18, -0.4, 1.7), (0.05, 0.04, 0.07), black)
 sphere("Bunny Eye", (0.18, -0.4, 1.7), (0.05, 0.04, 0.07), black)
+
 for x in (-0.25, 0.25):
     sphere("Bunny Foot", (x, 0, 0.18), (0.2, 0.27, 0.15), white)
 
-# Floating magic star
+# Magic star
 star = sphere("Magic Star", (2, -0.2, 1.5),
               (0.25, 0.2, 0.25), yellow)
 
-# Character bounce animation
+# Character animation
 for obj, offset in ((bear_body, 0), (bear_head, 0),
                     (bunny_body, 8), (bunny_head, 8)):
     base = obj.location.z
@@ -180,33 +187,61 @@ light.rotation_euler = (
     Vector((0, 0, 1)) - light.location
 ).to_track_quat("-Z", "Y").to_euler()
 
-scene.render.image_settings.color_mode = "RGB"
 scene.frame_set(1)
 bpy.ops.render.render(animation=True)
 '''
-    # The Blender script needs os for the output path.
+
     code = "import os\n" + code
     Path(BLENDER).write_text(code)
+
 
 async def main():
     if not shutil.which("blender") or not shutil.which("ffmpeg"):
         raise RuntimeError("Blender or FFmpeg is missing. Check upload.yml.")
 
+    # Remove old frames
+    for frame in Path(".").glob("frame_*.png"):
+        frame.unlink()
+
     make_scene()
+
+    # Render PNG frames using Blender
     run(["blender", "--background", "--python", BLENDER])
 
+    # Convert PNG frames into silent MP4
+    run([
+        "ffmpeg", "-y",
+        "-framerate", "12",
+        "-i", "frame_%04d.png",
+        "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
+        SILENT
+    ])
+
+    # Generate English narration
     voice = edge_tts.Communicate(
-        STORY, "en-US-AnaNeural", rate="-10%", pitch="+2Hz"
+        STORY,
+        "en-US-AnaNeural",
+        rate="-10%",
+        pitch="+2Hz"
     )
     await voice.save(VOICE)
 
+    # Merge video and narration
     run([
-        "ffmpeg", "-y", "-i", SILENT, "-i", VOICE,
-        "-map", "0:v:0", "-map", "1:a:0",
-        "-c:v", "copy", "-c:a", "aac",
-        "-shortest", OUT
+        "ffmpeg", "-y",
+        "-i", SILENT,
+        "-i", VOICE,
+        "-map", "0:v:0",
+        "-map", "1:a:0",
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-shortest",
+        OUT
     ])
+
     print("VIDEO READY:", OUT)
+
 
 if __name__ == "__main__":
     asyncio.run(main())
