@@ -196,6 +196,18 @@ camera.rotation_euler = (
 camera.data.lens = 42
 scene.camera = camera
 
+# Four story beats: intro, discovery, teamwork, celebration
+for frame, cam_x, target_x in [
+    (1, 0, 0), (60, -2.2, -1), (120, 2.0, 0.8),
+    (180, -1.2, 0), (240, 0, 0)
+]:
+    camera.location = (cam_x, -12, 4.2)
+    camera.rotation_euler = (
+        Vector((target_x, 0, 1.5))-camera.location
+    ).to_track_quat("-Z", "Y").to_euler()
+    camera.keyframe_insert("location", frame=frame)
+    camera.keyframe_insert("rotation_euler", frame=frame)
+
 # Lighting
 bpy.ops.object.light_add(type="AREA", location=(-3,-5,8))
 light = bpy.context.object
@@ -256,6 +268,45 @@ def upload_to_youtube():
     print("YOUTUBE UPLOAD SUCCESS:", response["id"])
 
 
+def make_background_music(path="background_music.wav", duration=20, rate=44100):
+    # Original, gentle synthesized melody; no external copyrighted audio.
+    import math, struct, wave
+    notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46]
+    with wave.open(path, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        frames = bytearray()
+        for i in range(int(duration * rate)):
+            t = i / rate
+            freq = notes[int(t * 2) % len(notes)]
+            envelope = min(1.0, (t % 0.5) * 12, ((0.5 - (t % 0.5)) * 12))
+            sample = int(2200 * envelope * math.sin(2 * math.pi * freq * t))
+            frames.extend(struct.pack("<h", sample))
+        wav.writeframes(frames)
+
+
+def make_thumbnail():
+    from PIL import Image, ImageDraw, ImageFont
+    img = Image.new("RGB", (1280, 720), (40, 150, 230))
+    draw = ImageDraw.Draw(img)
+    draw.ellipse((780, 70, 1160, 450), fill=(255, 205, 45))
+    draw.rectangle((0, 500, 1280, 720), fill=(70, 190, 90))
+    draw.ellipse((420, 180, 760, 520), fill=(255, 190, 90))
+    draw.ellipse((500, 260, 550, 320), fill="white")
+    draw.ellipse((630, 260, 680, 320), fill="white")
+    draw.ellipse((520, 275, 540, 305), fill="black")
+    draw.ellipse((650, 275, 670, 305), fill="black")
+    try:
+        font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 64)
+    except OSError:
+        font = ImageFont.load_default()
+    label = DATA["title"][:32]
+    draw.rounded_rectangle((35, 35, 900, 145), radius=24, fill=(255, 255, 255))
+    draw.text((60, 55), label, fill=(20, 55, 110), font=font)
+    img.save("thumbnail.png")
+
+
 async def main():
     for frame in Path(".").glob("frame_*.png"):
         frame.unlink()
@@ -275,10 +326,14 @@ async def main():
         STORY, "en-US-AnaNeural"
     )
     await voice.save(VOICE)
+    make_background_music()
+    make_thumbnail()
 
     run([
         "ffmpeg", "-y", "-i", SILENT, "-i", VOICE,
-        "-map", "0:v:0", "-map", "1:a:0",
+        "-i", "background_music.wav",
+        "-filter_complex", "[2:a]volume=0.10[music];[1:a][music]amix=inputs=2:duration=first:dropout_transition=2[a]",
+        "-map", "0:v:0", "-map", "[a]",
         "-c:v", "copy", "-c:a", "aac",
         "-shortest", OUT
     ])
