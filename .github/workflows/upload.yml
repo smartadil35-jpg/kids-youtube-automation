@@ -1,8 +1,7 @@
 name: Kids Automation
 
 'on':
-  push:
-    branches: [main]
+  # Manual runs only after the one-time safe test trigger.
   workflow_dispatch:
 
 jobs:
