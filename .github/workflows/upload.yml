@@ -21,11 +21,9 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Generate and upload video
+      - name: Generate video (safe mode; no YouTube upload)
         env:
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          PUBLISH_TO_YOUTUBE: "false"
         run: python generate.py
 
       - uses: actions/upload-artifact@v4
@@ -34,3 +32,4 @@ jobs:
           path: |
             kids_cartoon.mp4
             thumbnail.png
+          if-no-files-found: error
