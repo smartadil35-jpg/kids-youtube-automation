@@ -1,7 +1,8 @@
 name: Kids Automation
 
 'on':
-  # Manual runs only while the automation is being rebuilt and tested.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
