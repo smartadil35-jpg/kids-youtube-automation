@@ -1,13 +1,8 @@
 name: Kids Automation
 
 'on':
-  push:
-    branches: [main]
+  # Manual runs only while the automation is being rebuilt and tested.
   workflow_dispatch:
-  schedule:
-    - cron: "0 2 * * *"
-    - cron: "0 9 * * *"
-    - cron: "0 13 * * *"
 
 jobs:
   generate:
