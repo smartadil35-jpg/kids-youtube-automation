@@ -101,7 +101,13 @@ bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 
 scene = bpy.context.scene
-scene.render.engine = "BLENDER_EEVEE"
+available_engines = {item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}
+if "BLENDER_EEVEE_NEXT" in available_engines:
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+elif "BLENDER_EEVEE" in available_engines:
+    scene.render.engine = "BLENDER_EEVEE"
+else:
+    raise RuntimeError("No supported Eevee render engine found")
 scene.render.resolution_x = 1280
 scene.render.resolution_y = 720
 scene.render.resolution_percentage = 100
@@ -232,6 +238,11 @@ bpy.ops.render.render(animation=True)
 
 
 def upload_to_youtube():
+    required = ["YOUTUBE_REFRESH_TOKEN", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"]
+    missing = [name for name in required if not os.environ.get(name)]
+    if missing:
+        raise RuntimeError("Missing YouTube secret(s): " + ", ".join(missing))
+
     credentials = Credentials(
         token=None,
         refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
@@ -315,6 +326,11 @@ async def main():
 
     run(["blender", "--background", "--python", BLENDER])
 
+    rendered_frames = sorted(Path(".").glob("frame_*.png"))
+    if not rendered_frames:
+        raise RuntimeError("Blender finished but produced no frame_*.png files")
+    print(f"RENDER QA: found {len(rendered_frames)} frames")
+
     run([
         "ffmpeg", "-y", "-framerate", "12",
         "-i", "frame_%04d.png",
@@ -338,8 +354,16 @@ async def main():
         "-shortest", OUT
     ])
 
-    upload_to_youtube()
-    print("VIDEO GENERATED AND UPLOADED")
+    if not Path(OUT).is_file() or Path(OUT).stat().st_size == 0:
+        raise RuntimeError("FFmpeg did not create a valid video file")
+
+    print(f"VIDEO GENERATED: {OUT} ({Path(OUT).stat().st_size} bytes)")
+    publish = os.getenv("PUBLISH_TO_YOUTUBE", "false").strip().lower() == "true"
+    if publish:
+        upload_to_youtube()
+        print("YOUTUBE UPLOAD COMPLETED")
+    else:
+        print("SAFE MODE: upload skipped; review the generated artifact first")
 
 
 if __name__ == "__main__":
