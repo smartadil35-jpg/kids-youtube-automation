@@ -70,10 +70,30 @@ def create_story():
         "title": f"{place}! A Magical Kids Adventure"
     }
 
-DATA = create_story()
+from story_agents import StoryPipeline
+
+# Build story content through the reviewed agent pipeline.
+PACKAGE = StoryPipeline().run()
+_HERO_COLORS = {
+    "Teddy Bear": "brown",
+    "Baby Elephant": "blue",
+    "Little Lion": "golden",
+    "Cute Bunny": "white",
+    "Baby Panda": "black and white",
+}
+DATA = {
+    "character": (PACKAGE.brief["hero"], _HERO_COLORS[PACKAGE.brief["hero"]]),
+    "place": PACKAGE.brief["setting"],
+    "adventure": PACKAGE.brief["lesson"],
+    "story": PACKAGE.narration,
+    "title": PACKAGE.title,
+}
 STORY = DATA["story"]
 
-print("NEW STORY:", STORY)
+print("AGENT STORY:", DATA["title"])
+print("AGENT QA:", PACKAGE.quality)
+print("AGENT SAFETY:", PACKAGE.safety)
+
 def run(cmd):
     subprocess.run(cmd, check=True)
 
