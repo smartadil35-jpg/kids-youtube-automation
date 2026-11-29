@@ -21,6 +21,9 @@ jobs:
 
       - run: pip install -r requirements.txt
 
+      - name: Test story agents
+        run: python -m unittest -v test_story_agents.py
+
       - name: Generate video (safe mode; no YouTube upload)
         env:
           PUBLISH_TO_YOUTUBE: "false"
