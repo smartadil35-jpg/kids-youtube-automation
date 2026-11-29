@@ -13,7 +13,7 @@ from story_agents import StoryPipeline
 
 W, H = 1280, 720
 FPS = 12
-SCENE_SECONDS = 10
+SCENE_SECONDS = 15
 OUT = Path("kids_fast_cartoon.mp4")
 
 PALETTES = [
@@ -143,7 +143,9 @@ async def main():
         f"Soon the problem is solved and all the friends are smiling. "
         f"They celebrate with a happy dance under the bright sunshine. "
         f"Our {brief['hero']} learns about {brief['lesson']}. "
-        f"Remember, little friends, kindness makes every day brighter. Bye!"
+        f"When we share, listen, and help, even a small act can make a big difference. "
+        f"Our friends promise to be kind tomorrow and every day after that. "
+        f"Thank you for joining this adventure. Keep smiling, keep learning, and keep helping. Bye!"
     )
     await edge_tts.Communicate(narration, "en-US-AnaNeural").save("fast_narration.mp3")
     make_music("fast_music.wav", 60)
